@@ -120,3 +120,23 @@ h2 { font-size: 17px; margin: 18px 0 8px; }
 .rl-vendor { background: rgba(148,163,184,.18); color: #94a3b8; }
 .rl-threat { background: rgba(255,77,77,.2); color: #ff6b6b; }
 .rl-other { background: transparent; color: var(--muted); border: 1px solid var(--border); }
+
+/* ---------- landing page ---------- */
+.lp h2 { font-size: 19px; margin: 26px 0 10px; }
+.lp p { margin: 4px 0 0; }
+.lp-hero { padding: 18px 0 4px; }
+.lp-kicker { color: var(--orange); font-weight: 700; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; }
+.lp .lp-title { font-size: 30px; line-height: 1.15; margin: 8px 0 10px; }
+.lp-sub { font-size: 16px; line-height: 1.45; color: #d5dbe5; margin-bottom: 18px !important; }
+.lp-ghost { background: transparent; border: 1px solid var(--border); }
+.lp-center { text-align: center; }
+.lp-feature { display: flex; gap: 12px; align-items: flex-start; }
+.lp-icon { font-size: 24px; line-height: 1; }
+.lp-step { display: flex; gap: 12px; align-items: flex-start; padding: 6px 0; }
+.lp-num { flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--orange); color: #fff; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+.lp-plan { display: flex; justify-content: space-between; align-items: baseline; }
+.lp-price { font-size: 24px; }
+.lp-best { border-color: var(--orange); }
+.lp-badge { display: inline-block; background: rgba(255,122,26,.15); color: var(--orange); border-radius: 999px; padding: 3px 10px; font-size: 12px; font-weight: 700; margin-bottom: 6px; }
+.lp .btn.full { margin: 10px 0 0; }
+.lp-hero .btn.full { margin-top: 10px; }

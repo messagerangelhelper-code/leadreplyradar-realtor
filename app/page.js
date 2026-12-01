@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import ToolsPanel from './tools-panel';
+import Landing from './landing';
 
 const POLL_MS = 60 * 1000;
 const REPEAT_MS = 8 * 1000;
@@ -514,6 +515,9 @@ async function custToken() {
   return sess.access_token;
 }
 
+// Sample inbox for visitors from the landing page (no account needed).
+let sampleMode = false;
+
 async function apiFetch(url, opts = {}) {
   const t = getToken();
   const c = t ? '' : await custToken();
@@ -799,6 +803,8 @@ export default function Home() {
   const [resetToken, setResetToken] = useState('');
   // The owner sign-in link shows only at leadreplyradar.onrender.com/?owner
   const [ownerLink, setOwnerLink] = useState(false);
+  // New visitors see the landing page before the sign-in form.
+  const [showLanding, setShowLanding] = useState(true);
   // Realtor onboarding (add title company and lender) shows once per account.
   const [onboarded, setOnboarded] = useState(true);
   useEffect(() => {
@@ -854,7 +860,7 @@ export default function Home() {
   const fetchMail = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await apiFetch('/api/mail', { cache: 'no-store' });
+      const res = await apiFetch(sampleMode ? '/api/mail?demo=1' : '/api/mail', { cache: 'no-store' });
       if (res.status === 401) {
         const j = await res.json().catch(() => ({}));
         if (j.customer) setCust(null);
@@ -1066,7 +1072,9 @@ export default function Home() {
     setData(null);
     setCustGate(null);
     known.current = null;
+    sampleMode = false;
     setLoginMode('in');
+    setShowLanding(true);
     setNeedLogin(true);
   };
 
@@ -1238,6 +1246,16 @@ export default function Home() {
     );
   }
 
+  if (needLogin && showLanding && loginMode === 'in' && !ownerLink) {
+    return (
+      <Landing
+        onTrial={() => { setShowLanding(false); setLoginError(''); setLoginNote(''); setLoginMode('up'); }}
+        onSignIn={() => { setShowLanding(false); setLoginError(''); setLoginNote(''); setLoginMode('in'); }}
+        onSample={() => { sampleMode = true; known.current = null; setShowLanding(false); setNeedLogin(false); fetchMail(); }}
+      />
+    );
+  }
+
   if (needLogin) {
     const titles = { in: 'Sign in', up: 'Create your account', forgot: 'Reset your password', reset: 'Set a new password' };
     const go = (m) => { setLoginError(''); setLoginNote(''); setLoginMode(m); };
@@ -1280,6 +1298,9 @@ export default function Home() {
           </p>
           {ownerLink && (
             <button type="button" className="link small" style={{ opacity: 0.6 }} onClick={() => { setPassword(''); go('owner'); }}>Owner sign in</button>
+          )}
+          {!ownerLink && loginMode !== 'reset' && (
+            <button type="button" className="link small" onClick={() => { go('in'); setShowLanding(true); }}>← About LeadReplyRadar</button>
           )}
         </form>
       </main>
@@ -1372,7 +1393,19 @@ export default function Home() {
         </button>
       )}
 
-      {data && data.mode === 'demo' && (
+      {data && data.mode === 'demo' && data.sample && (
+        <div className="card note small">
+          <p style={{ marginTop: 0 }}>This is a sample inbox. Your own leads show up here once you connect your email.</p>
+          <button
+            className="btn btn-orange full"
+            style={{ marginBottom: 0 }}
+            onClick={() => { sampleMode = false; setData(null); setLoginError(''); setLoginNote(''); setLoginMode('up'); setShowLanding(false); setNeedLogin(true); }}
+          >
+            Start my 14-day free trial
+          </button>
+        </div>
+      )}
+      {data && data.mode === 'demo' && !data.sample && (
         <div className="card note small">
           Showing sample emails. {data.setup}
         </div>

@@ -57,6 +57,16 @@ async function customerMail(request) {
 }
 
 export async function GET(request) {
+  // The landing page's "See a sample inbox" button: sample emails only, no account needed.
+  if (new URL(request.url).searchParams.get('demo') === '1') {
+    return NextResponse.json({
+      mode: 'demo',
+      sample: true,
+      items: demoEmails().map((m) => ({ ...m, realtor: realtorScoreItem(m, DEMO_VENDOR_DOMAINS) })),
+      accounts: [],
+      checkedAt: new Date().toISOString(),
+    });
+  }
   if (customerToken(request)) return customerMail(request);
   // No mailbox or no dashboard password yet: show sample data only.
   if (!mailboxes().length || !passwordIsSet()) {
