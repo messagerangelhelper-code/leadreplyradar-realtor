@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { isAuthed, passwordIsSet } from '../../../lib/auth';
 import { mailboxes, readAllMail } from '../../../lib/imap';
-import { demoEmails } from '../../../lib/demo';
+import { demoEmails, DEMO_VENDOR_DOMAINS } from '../../../lib/demo';
 import { brevoStatus, inBrevo } from '../../../lib/brevo';
 import { aiFor, aiStatus, lastBrief, sortWithAi } from '../../../lib/ai';
 import { readCustomerMail } from '../../../lib/imap';
@@ -62,7 +62,7 @@ export async function GET(request) {
   if (!mailboxes().length || !passwordIsSet()) {
     return NextResponse.json({
       mode: 'demo',
-      items: demoEmails().map((m) => ({ ...m, realtor: realtorScoreItem(m) })),
+      items: demoEmails().map((m) => ({ ...m, realtor: realtorScoreItem(m, DEMO_VENDOR_DOMAINS) })),
       accounts: [],
       checkedAt: new Date().toISOString(),
       setup: !passwordIsSet() ? 'Add DASHBOARD_PASSWORD on Render.' : 'Add MAIL1_USER and MAIL1_PASS on Render.',

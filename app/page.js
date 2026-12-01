@@ -147,9 +147,9 @@ function beep(times = 1) {
 
 // ---------- subscription plans (Stripe checkout, 14-day free trial) ----------
 const PLANS = [
-  { name: 'Starter', price: 19, for: 'One inbox, solo agents and small businesses', url: 'https://buy.stripe.com/9B6eVfdiEfWxgNH4LDak003' },
-  { name: 'Pro', price: 29, for: 'Busy inboxes that need fast replies all day', url: 'https://buy.stripe.com/bJefZj6Ug6lX8hb7XPak004' },
-  { name: 'Business', price: 49, for: 'Teams and heavy email users', url: 'https://buy.stripe.com/5kQ28t3I4h0B40V5PHak005' },
+  { name: 'Starter', price: 19, for: 'One inbox, for solo agents', url: 'https://buy.stripe.com/9B6eVfdiEfWxgNH4LDak003' },
+  { name: 'Pro', price: 29, for: 'Busy agents juggling many buyers and sellers', url: 'https://buy.stripe.com/bJefZj6Ug6lX8hb7XPak004' },
+  { name: 'Business', price: 49, for: 'Teams and brokerages', url: 'https://buy.stripe.com/5kQ28t3I4h0B40V5PHak005' },
 ];
 function planLink(p, email, userId) {
   if (!email) return p.url;
@@ -271,6 +271,140 @@ function CustomerBox({ customer, onChanged }) {
       )}
       {msg && <p className="error small">{msg}</p>}
       <p className="muted small" style={{ marginTop: 10 }}>To change or cancel your plan, contact CashCow support.</p>
+    </div>
+  );
+}
+
+// ---------- realtor: your title companies, lenders, lead sites and deal tools ----------
+const VENDOR_KINDS = [
+  ['title', 'Title company'],
+  ['lender', 'Lender'],
+  ['portal', 'Lead site'],
+  ['transaction', 'Deal tool'],
+];
+const KIND_NAME = Object.fromEntries(VENDOR_KINDS);
+
+function VendorManager({ onboarding, onDone, onChanged }) {
+  const [rows, setRows] = useState(null);
+  const [title, setTitle] = useState('');
+  const [lender, setLender] = useState('');
+  const [kind, setKind] = useState('title');
+  const [domain, setDomain] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+
+  const loadRows = async () => {
+    try {
+      const res = await apiFetch('/api/vendors', { cache: 'no-store' });
+      const j = await res.json().catch(() => ({}));
+      if (res.ok && j.ok) setRows(j.domains || []);
+      else setMsg(j.error || 'Could not load your list.');
+    } catch (e) {
+      setMsg('Could not reach the app. Try again.');
+    }
+  };
+  useEffect(() => {
+    if (!onboarding) loadRows();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const add = async (k, d) => {
+    const res = await apiFetch('/api/vendors', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ kind: k, domain: d }),
+    });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok || !j.ok) throw new Error(j.error || 'Could not save. Try again.');
+    return j.domain;
+  };
+
+  if (onboarding) {
+    const saveBoth = async (e) => {
+      e.preventDefault();
+      setBusy(true);
+      setMsg('');
+      try {
+        if (title.trim()) await add('title', title);
+        if (lender.trim()) await add('lender', lender);
+        onChanged && onChanged();
+        onDone && onDone();
+      } catch (err) {
+        setMsg(String(err.message || err));
+      } finally {
+        setBusy(false);
+      }
+    };
+    return (
+      <form className="card" onSubmit={saveBoth} style={{ marginBottom: 14 }}>
+        <h2 style={{ marginTop: 0 }}>One last step</h2>
+        <p className="small">Add the title company and lender you work with, so their emails are marked <b>Vendor</b> and never mixed up with new leads. Zillow, Realtor.com, Redfin and DocuSign are already set.</p>
+        <label className="small muted">Title company email or website</label>
+        <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="closings@yourtitleco.com" autoComplete="off" />
+        <label className="small muted">Lender email or website</label>
+        <input value={lender} onChange={(e) => setLender(e.target.value)} placeholder="loans@yourlender.com" autoComplete="off" />
+        <button className="btn btn-blue full" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save and finish'}</button>
+        <button type="button" className="link small" onClick={onDone} style={{ marginTop: 8 }}>Skip for now</button>
+        {msg && <p className="error small">{msg}</p>}
+      </form>
+    );
+  }
+
+  const addOne = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    setMsg('');
+    try {
+      await add(kind, domain);
+      setDomain('');
+      await loadRows();
+      onChanged && onChanged();
+    } catch (err) {
+      setMsg(String(err.message || err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const remove = async (r) => {
+    if (!window.confirm('Remove ' + r.domain + '?')) return;
+    const res = await apiFetch('/api/vendors?id=' + encodeURIComponent(r.id), { method: 'DELETE' });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok || !j.ok) return setMsg(j.error || 'Could not remove. Try again.');
+    await loadRows();
+    onChanged && onChanged();
+  };
+  return (
+    <div className="card" style={{ marginTop: 14 }}>
+      <h3 style={{ marginTop: 0 }}>Your title companies, lenders and lead sites</h3>
+      <p className="muted small">Emails from these are labeled Vendor or Portal lead.</p>
+      {rows === null ? (
+        <p className="muted small">Loading…</p>
+      ) : (
+        VENDOR_KINDS.map(([k, name]) => {
+          const list = rows.filter((r) => r.kind === k);
+          return (
+            <div key={k} style={{ marginBottom: 8 }}>
+              <div className="small"><b>{name}</b>{list.length ? '' : <span className="muted"> · none yet</span>}</div>
+              {list.map((r) => (
+                <div key={r.id} className="small" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '2px 0' }}>
+                  <span>{r.domain}</span>
+                  <button className="link small" onClick={() => remove(r)} aria-label={'Remove ' + r.domain}>Remove</button>
+                </div>
+              ))}
+            </div>
+          );
+        })
+      )}
+      <form onSubmit={addOne} style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 6 }}>
+        <select value={kind} onChange={(e) => setKind(e.target.value)}>
+          {VENDOR_KINDS.map(([k, name]) => (
+            <option key={k} value={k}>{name}</option>
+          ))}
+        </select>
+        <input value={domain} onChange={(e) => setDomain(e.target.value)} placeholder="Email address or website" autoComplete="off" required />
+        <button className="btn btn-blue" type="submit" disabled={busy}>{busy ? 'Adding…' : 'Add ' + KIND_NAME[kind].toLowerCase()}</button>
+      </form>
+      {msg && <p className="error small">{msg}</p>}
     </div>
   );
 }
@@ -506,6 +640,13 @@ function AiBox({ m, aiOn, busy, onDraft }) {
   );
 }
 
+// ---------- realtor helpers ----------
+const isLead = (m) => Boolean(m.realtor && (m.realtor.category === 'direct_lead' || m.realtor.category === 'portal_lead'));
+// "Hot": a lead worth answering now (rings the bell). Scam emails never count.
+const isHot = (m) => (m.realtor ? isLead(m) && m.realtor.intent >= 70 : m.score >= 80);
+const isShowing = (m) => m.tags.includes('Meeting') || Boolean(m.realtor && (m.realtor.tags || []).some((t) => t === 'intent:showing' || t === 'intent:scheduling'));
+const REALTOR_RANK = { direct_lead: 0, portal_lead: 1, vendor: 2, other: 3, threat: 4 };
+
 // Realtor label: what kind of email this is, with the lead (intent) score.
 const REALTOR_LABELS = {
   direct_lead: 'Direct lead',
@@ -530,7 +671,7 @@ function RealtorLabel({ r }) {
 
 function MailCard({ m, open, onOpen, aiOn, busy, onDraft }) {
   return (
-    <div className={'card mail' + (m.score >= 80 ? ' mail-hot' : '')} onClick={() => onOpen(m.id)}>
+    <div className={'card mail' + (isHot(m) ? ' mail-hot' : '')} onClick={() => onOpen(m.id)}>
       <div className="mail-top">
         <div className="avatar">{initials(m.fromName)}</div>
         <div className="mail-main">
@@ -658,6 +799,8 @@ export default function Home() {
   const [resetToken, setResetToken] = useState('');
   // The owner sign-in link shows only at leadreplyradar.onrender.com/?owner
   const [ownerLink, setOwnerLink] = useState(false);
+  // Realtor onboarding (add title company and lender) shows once per account.
+  const [onboarded, setOnboarded] = useState(true);
   useEffect(() => {
     try {
       setOwnerLink(new URLSearchParams(window.location.search).has('owner'));
@@ -736,7 +879,7 @@ export default function Home() {
       } else {
         const fresh = (json.items || []).filter((m) => !known.current.includes(m.id));
         if (fresh.length) {
-          const hot = fresh.filter((m) => m.score >= 80);
+          const hot = fresh.filter(isHot);
           if (hot.length) setNewHot((prev) => [...new Set([...prev, ...hot.map((m) => m.id)])]);
           if (settings.beepAll || hot.length) {
             const rounds = hot.length ? 3 : 2; // urgent: 3 rounds of 4 beeps; other new mail: 2 rounds
@@ -993,6 +1136,10 @@ export default function Home() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const custEmail = data && data.customer ? data.customer.email : '';
+  useEffect(() => {
+    if (custEmail) setOnboarded(Boolean(load('lrr_onboarded_' + custEmail, false)));
+  }, [custEmail]);
   const items = (data && data.items) || [];
   const aiOn = Boolean(data && data.ai && data.ai.on);
   const todayPlan = brief || (data && data.brief) || null;
@@ -1003,18 +1150,26 @@ export default function Home() {
         const au = a.tags.includes('Unsubscribe') || (a.ai && a.ai.category === 'noise') ? 1 : 0;
         const bu = b.tags.includes('Unsubscribe') || (b.ai && b.ai.category === 'noise') ? 1 : 0;
         if (au !== bu) return au - bu;
+        const ar = a.realtor ? REALTOR_RANK[a.realtor.category] ?? 3 : 3;
+        const br = b.realtor ? REALTOR_RANK[b.realtor.category] ?? 3 : 3;
+        if (ar !== br) return ar - br;
+        if (a.realtor && b.realtor && a.realtor.intent !== b.realtor.intent) return b.realtor.intent - a.realtor.intent;
         return b.score - a.score || new Date(b.date) - new Date(a.date);
       }),
     [items]
   );
 
   const shown = sorted.filter((m) => {
-    if (filter === 'Hot' && m.score < 80) return false;
+    if (filter === 'Hot' && !isHot(m)) return false;
+    if (filter === 'Leads' && !isLead(m)) return false;
+    if (filter === 'Showings' && !isShowing(m)) return false;
+    if (filter === 'Vendors' && !(m.realtor && m.realtor.category === 'vendor')) return false;
+    if (filter === 'Scams' && !(m.realtor && m.realtor.category === 'threat')) return false;
     if (TOPIC_FILTER[filter]) {
       if (!m.ai || !TOPIC_FILTER[filter].includes(m.ai.topic)) return false;
     } else if (AI_FILTER[filter]) {
       if (!m.ai || m.ai.category !== AI_FILTER[filter]) return false;
-    } else if (filter !== 'All' && filter !== 'Hot' && !m.tags.includes(filter)) return false;
+    } else if (!['All', 'Hot', 'Leads', 'Showings', 'Vendors', 'Scams'].includes(filter) && !m.tags.includes(filter)) return false;
     if (query) {
       const q = query.toLowerCase();
       return (m.fromName + ' ' + m.subject + ' ' + m.preview + ' ' + (m.company || '')).toLowerCase().includes(q);
@@ -1023,12 +1178,14 @@ export default function Home() {
   });
 
   const stats = useMemo(() => {
-    const hot = items.filter((m) => m.score >= 80);
+    const hot = items.filter(isHot);
     return {
       total: items.length,
       hot: hot.length,
-      meetings: items.filter((m) => m.tags.includes('Meeting')).length,
-      needReply: items.filter((m) => m.score >= 80 || m.tags.includes('Question')).length,
+      leads: items.filter(isLead).length,
+      scams: items.filter((m) => m.realtor && m.realtor.category === 'threat').length,
+      meetings: items.filter(isShowing).length,
+      needReply: items.filter((m) => isHot(m) || m.tags.includes('Question')).length,
       unread: items.filter((m) => m.unread).length,
       hotUnread: hot.filter((m) => m.unread).length,
       decide: items.filter((m) => m.ai && m.ai.category === 'decision').length,
@@ -1050,7 +1207,7 @@ export default function Home() {
       const day = out.find((x) => x.key === new Date(m.date).toDateString());
       if (day) {
         day.count++;
-        if (m.score >= 80) day.hot++;
+        if (isHot(m)) day.hot++;
       }
     });
     return out;
@@ -1070,7 +1227,7 @@ export default function Home() {
     return (
       <main className="wrap center">
         <form className="card login" onSubmit={login}>
-          <h1>LeadReplyRadar</h1>
+          <h1>LeadReplyRadar <span className="muted small">for Realtors</span></h1>
           <p className="muted">Owner sign in: enter your dashboard password.</p>
           <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Password" autoFocus />
           {loginError && <p className="error small">{loginError}</p>}
@@ -1087,7 +1244,7 @@ export default function Home() {
     return (
       <main className="wrap center">
         <form className="card login" onSubmit={custSubmit}>
-          <h1 style={{ margin: 0 }}>LeadReplyRadar</h1>
+          <h1 style={{ margin: 0 }}>LeadReplyRadar <span className="muted small">for Realtors</span></h1>
           <p className="muted" style={{ margin: 0 }}>{titles[loginMode]}</p>
           {loginMode !== 'reset' && (
             <input type="email" value={loginEmail} onChange={(e) => setLoginEmail(e.target.value)} placeholder="Email" autoComplete="email" required />
@@ -1134,7 +1291,7 @@ export default function Home() {
       <main className="wrap">
         <header className="topbar">
           <div>
-            <h1>LeadReplyRadar</h1>
+            <h1>LeadReplyRadar <span className="muted small">for Realtors</span></h1>
             <span className="muted small">{custGate.email || ''}</span>
           </div>
           <button className="link small" onClick={logout}>Sign out</button>
@@ -1165,7 +1322,7 @@ export default function Home() {
     <main className="wrap">
       <header className="topbar">
         <div>
-          <h1>LeadReplyRadar</h1>
+          <h1>LeadReplyRadar <span className="muted small">for Realtors</span></h1>
           <span className="muted small">
             {data ? (data.mode === 'demo' ? 'Sample data' : 'Live') : 'Loading'}
             {data && data.checkedAt ? ' · checked ' + new Date(data.checkedAt).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : ''}
@@ -1242,6 +1399,16 @@ export default function Home() {
 
       {tab === 'radar' && (
         <section>
+          {data && data.customer && !onboarded && (
+            <VendorManager
+              onboarding
+              onChanged={fetchMail}
+              onDone={() => {
+                setOnboarded(true);
+                save('lrr_onboarded_' + data.customer.email, true);
+              }}
+            />
+          )}
           <Radar dots={dots} />
           {aiOn && (
             <div className="card note small">
@@ -1258,12 +1425,12 @@ export default function Home() {
           )}
           <div className="grid2">
             <div className="card metric"><b>{stats.total}</b><span>Emails this week</span></div>
-            <div className="card metric"><b className="orange">{stats.hot}</b><span>Hot, reply fast</span></div>
-            <div className="card metric"><b>{stats.meetings}</b><span>Meetings asked</span></div>
-            <div className="card metric"><b className="green">{stats.needReply}</b><span>Need a reply</span></div>
+            <div className="card metric"><b className="orange">{stats.leads}</b><span>New leads</span></div>
+            <div className="card metric"><b>{stats.meetings}</b><span>Showings asked</span></div>
+            <div className="card metric"><b className="green">{stats.scams}</b><span>Scam warnings</span></div>
           </div>
           <div className="section-head">
-            <h2>Top of the radar</h2>
+            <h2>Leads to answer first</h2>
             <button className="link" onClick={goInbox}>See all</button>
           </div>
           {sorted.slice(0, 3).map((m) => (
@@ -1293,7 +1460,7 @@ export default function Home() {
             {TOPIC_FILTER[filter] && (
               <button className="chip chip-on" onClick={() => setFilter('All')}>{filter} ✕</button>
             )}
-            {['All', ...(aiOn ? ['Decide', 'Routine', 'Noise'] : []), 'Hot', 'Account', 'Interested', 'Meeting', 'Question'].map((f) => (
+            {['All', ...(aiOn ? ['Decide', 'Routine', 'Noise'] : []), 'Leads', 'Showings', 'Question', 'Vendors', 'Scams'].map((f) => (
               <button key={f} className={'chip' + (filter === f ? ' chip-on' : '')} onClick={() => setFilter(f)}>
                 {f}
               </button>
@@ -1314,8 +1481,8 @@ export default function Home() {
             <BarChart days={days} />
           </div>
           <div className="grid2">
-            <div className="card metric"><b>{stats.total ? Math.round((stats.hot / stats.total) * 100) : 0}%</b><span>Hot share</span></div>
-            <div className="card metric"><b>{stats.hotUnread}</b><span>Hot still unread</span></div>
+            <div className="card metric"><b>{stats.total ? Math.round((stats.hot / stats.total) * 100) : 0}%</b><span>Hot lead share</span></div>
+            <div className="card metric"><b>{stats.hotUnread}</b><span>Hot leads unread</span></div>
           </div>
         </section>
       )}
@@ -1364,7 +1531,10 @@ export default function Home() {
             <button className="link small" onClick={logout}>Sign out</button>
           )}
           {data && data.customer ? (
-            <CustomerBox customer={data.customer} onChanged={fetchMail} />
+            <>
+              <CustomerBox customer={data.customer} onChanged={fetchMail} />
+              <VendorManager onChanged={fetchMail} />
+            </>
           ) : (
             <Plans />
           )}
