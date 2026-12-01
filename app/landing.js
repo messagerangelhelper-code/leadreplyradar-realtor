@@ -28,7 +28,7 @@ const FEATURES = [
 
 const STEPS = [
   ['Create your account', 'Just an email and a password.'],
-  ['Pick a plan', 'Every plan starts with a 14-day free trial.'],
+  ['Pick a plan', 'Add a card at checkout. Your first 14 days are free.'],
   ['Connect your inbox', 'Gmail, Outlook, Yahoo, iCloud, AOL or Zoho, with an app password.'],
 ];
 
@@ -39,7 +39,7 @@ const PLANS = [
 ];
 
 const FAQ = [
-  ['Will I be charged during the trial?', 'No. Cancel any time in the first 14 days and you pay nothing.'],
+  ['Will I be charged during the trial?', 'No. Checkout asks for a card, but nothing is charged for 14 days. Cancel before then and you pay nothing.'],
   ['Is my email password safe?', 'You connect with an app password, never your main password, and it is stored encrypted. You can remove it at any time.'],
   ['Which leads does it catch?', 'Zillow, Realtor.com, Redfin, Homes.com and Trulia leads, plus buyers and sellers who email you directly.'],
 ];
@@ -60,7 +60,7 @@ export default function Landing({ onTrial, onSignIn, onSample }) {
         </p>
         <button className="btn btn-orange full" onClick={onTrial}>Start my 14-day free trial</button>
         <button className="btn lp-ghost full" onClick={onSample}>See a sample inbox</button>
-        <p className="muted small lp-center">No charge during the trial. Cancel any time.</p>
+        <p className="muted small lp-center">Card needed at checkout. No charge for 14 days. Cancel any time.</p>
       </section>
 
       <section>

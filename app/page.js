@@ -162,7 +162,7 @@ function Plans({ email }) {
   return (
     <div className="card" id="plans" style={{ marginTop: 14 }}>
       <h3 style={{ marginTop: 0 }}>Plans</h3>
-      <p className="muted small">Every plan starts with a 14-day free trial. Cancel any time before it ends and you won't be charged.</p>
+      <p className="muted small">Every plan starts with a 14-day free trial. Checkout asks for a card, but nothing is charged until day 15. Cancel before then and you won't be charged.</p>
       {PLANS.map((p) => (
         <div key={p.name} className="card" style={{ marginBottom: 8 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
@@ -1332,7 +1332,7 @@ export default function Home() {
           <>
             <div className="card">
               <h2 style={{ marginTop: 0 }}>Pick a plan to start</h2>
-              <p className="small">Every plan begins with a 14-day free trial. Use <strong>{custGate.email}</strong> at checkout so the plan is linked to this account.</p>
+              <p className="small">Every plan begins with a 14-day free trial. Checkout asks for a card, but nothing is charged for 14 days. Use <strong>{custGate.email}</strong> at checkout so the plan is linked to this account.</p>
               <button className="btn btn-blue full" onClick={fetchMail}>I've subscribed, check again</button>
               {custGate.message && <p className="muted small">{custGate.message}</p>}
             </div>
