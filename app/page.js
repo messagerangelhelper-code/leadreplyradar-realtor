@@ -506,6 +506,28 @@ function AiBox({ m, aiOn, busy, onDraft }) {
   );
 }
 
+// Realtor label: what kind of email this is, with the lead (intent) score.
+const REALTOR_LABELS = {
+  direct_lead: 'Direct lead',
+  portal_lead: 'Portal lead',
+  vendor: 'Vendor',
+  threat: '⚠ Threat',
+  other: 'Other',
+};
+function RealtorLabel({ r }) {
+  if (!r || !REALTOR_LABELS[r.category]) return null;
+  const showIntent = r.category === 'direct_lead' || r.category === 'portal_lead';
+  return (
+    <span
+      className={'rl rl-' + r.category}
+      title={'Lead score ' + r.intent + ' · Scam risk ' + r.threat}
+    >
+      {REALTOR_LABELS[r.category]}
+      {showIntent ? ' · ' + r.intent : ''}
+    </span>
+  );
+}
+
 function MailCard({ m, open, onOpen, aiOn, busy, onDraft }) {
   return (
     <div className={'card mail' + (m.score >= 80 ? ' mail-hot' : '')} onClick={() => onOpen(m.id)}>
@@ -522,6 +544,7 @@ function MailCard({ m, open, onOpen, aiOn, busy, onDraft }) {
         </div>
         <div className="mail-side">
           <span className={'score ' + scoreClass(m.score)}>Score {m.score}</span>
+          <RealtorLabel r={m.realtor} />
           <span className="muted small">{ago(m.date)}</span>
         </div>
       </div>

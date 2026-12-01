@@ -6,6 +6,7 @@ import { brevoStatus, inBrevo } from '../../../lib/brevo';
 import { aiFor, aiStatus, lastBrief, sortWithAi } from '../../../lib/ai';
 import { readCustomerMail } from '../../../lib/imap';
 import { customerToken, customerFrom, planFor, getAccount, boxFor } from '../../../lib/customer';
+import { vendorDomainsFor, realtorScoreItem, saveScores } from '../../../lib/realtor-store';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -30,8 +31,26 @@ async function customerMail(request) {
   if (!account) return NextResponse.json({ error: 'connect', email: user.email, plan }, { status: 409 });
   try {
     const data = await readCustomerMail(user.id, boxFor(account));
-    const items = (data.items || []).map(({ body, ...m }) => m);
-    return NextResponse.json({ mode: 'live', customer: { email: user.email, inbox: account.email, plan }, ...data, items });
+    // Realtor scoring: label every email and save the scores (the inbox still
+    // loads if the realtor tables can't be reached).
+    let vendors;
+    let scoreError = null;
+    try {
+      vendors = await vendorDomainsFor(user);
+    } catch (e) {
+      scoreError = String(e.message || e);
+    }
+    const scored = (data.items || []).map((item) => ({ item, score: realtorScoreItem(item, vendors) }));
+    if (!scoreError) {
+      try {
+        await saveScores(user, scored);
+      } catch (e) {
+        scoreError = String(e.message || e);
+      }
+    }
+    if (scoreError) console.error('LeadReplyRadar realtor scores: ' + scoreError);
+    const items = scored.map(({ item: { body, ...m }, score }) => ({ ...m, realtor: score }));
+    return NextResponse.json({ mode: 'live', customer: { email: user.email, inbox: account.email, plan }, ...data, items, realtorError: scoreError });
   } catch (e) {
     return NextResponse.json({ mode: 'live', customer: { email: user.email, inbox: account.email, plan }, items: [], accounts: [], error: String(e.message || e) }, { status: 500 });
   }
@@ -43,7 +62,7 @@ export async function GET(request) {
   if (!mailboxes().length || !passwordIsSet()) {
     return NextResponse.json({
       mode: 'demo',
-      items: demoEmails(),
+      items: demoEmails().map((m) => ({ ...m, realtor: realtorScoreItem(m) })),
       accounts: [],
       checkedAt: new Date().toISOString(),
       setup: !passwordIsSet() ? 'Add DASHBOARD_PASSWORD on Render.' : 'Add MAIL1_USER and MAIL1_PASS on Render.',
@@ -57,7 +76,7 @@ export async function GET(request) {
     // Start sorting new emails in the background; results show on the next refresh.
     sortWithAi(data.items || []).catch(() => {});
     const items = (data.items || []).map(({ body, ...m }) => {
-      const out = inBrevo(m.id) ? { ...m, inBrevo: true } : m;
+      const out = { ...(inBrevo(m.id) ? { ...m, inBrevo: true } : m), realtor: realtorScoreItem({ ...m, body }) };
       const ai = aiFor(m.id);
       return ai ? { ...out, ai } : out;
     });

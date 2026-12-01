@@ -112,3 +112,11 @@ h2 { font-size: 17px; margin: 18px 0 8px; }
 .bottomnav button { background: none; border: 0; color: var(--muted); display: flex; flex-direction: column; align-items: center; font-size: 11px; gap: 2px; }
 .bottomnav button span { font-size: 18px; }
 .bottomnav .nav-on { color: var(--orange); }
+
+/* Realtor labels */
+.rl { font-size: 11px; font-weight: 700; border-radius: 8px; padding: 3px 8px; white-space: nowrap; }
+.rl-direct_lead { background: rgba(60,207,142,.18); color: #3ccf8e; }
+.rl-portal_lead { background: rgba(79,179,255,.18); color: #4fb3ff; }
+.rl-vendor { background: rgba(148,163,184,.18); color: #94a3b8; }
+.rl-threat { background: rgba(255,77,77,.2); color: #ff6b6b; }
+.rl-other { background: transparent; color: var(--muted); border: 1px solid var(--border); }
