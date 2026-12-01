@@ -1101,8 +1101,19 @@ export default function Home() {
       if (password.length < 8) throw new Error('Use at least 8 characters for your password.');
       if (loginMode === 'up') {
         const j = await custSignUp(email, password);
+        // Same CashCow account for every app: if this email already has one,
+        // Supabase sends no new email (identities comes back empty). Sign in instead.
+        const ident = Array.isArray(j.identities) ? j.identities : j.user && Array.isArray(j.user.identities) ? j.user.identities : null;
         if (j.access_token) keepSession(j);
-        else {
+        else if (ident && ident.length === 0) {
+          try {
+            await custSignIn(email, password);
+          } catch (err) {
+            setLoginMode('in');
+            setPassword('');
+            throw new Error('This email already has a CashCow account, so no new email was sent. Sign in with your password, or tap Forgot password.');
+          }
+        } else {
           setLoginNote('Almost done: open the email we just sent and tap the link, then sign in here.');
           setLoginMode('in');
           setPassword('');
