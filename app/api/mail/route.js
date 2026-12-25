@@ -6,7 +6,7 @@ import { brevoStatus, inBrevo } from '../../../lib/brevo';
 import { aiFor, aiStatus, lastBrief, sortWithAi } from '../../../lib/ai';
 import { readCustomerMail } from '../../../lib/imap';
 import { customerToken, customerFrom, planFor, getAccount, boxFor } from '../../../lib/customer';
-import { vendorDomainsFor, realtorScoreItem, saveScores } from '../../../lib/realtor-store';
+import { vendorDomainsFor, realtorScoreItem, saveScores, settingsFor } from '../../../lib/realtor-store';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -35,12 +35,13 @@ async function customerMail(request) {
     // loads if the realtor tables can't be reached).
     let vendors;
     let scoreError = null;
+    const settings = await settingsFor(user);
     try {
       vendors = await vendorDomainsFor(user);
     } catch (e) {
       scoreError = String(e.message || e);
     }
-    const scored = (data.items || []).map((item) => ({ item, score: realtorScoreItem(item, vendors) }));
+    const scored = (data.items || []).map((item) => ({ item, score: realtorScoreItem(item, vendors, settings.professions) }));
     if (!scoreError) {
       try {
         await saveScores(user, scored);
@@ -50,7 +51,7 @@ async function customerMail(request) {
     }
     if (scoreError) console.error('LeadReplyRadar realtor scores: ' + scoreError);
     const items = scored.map(({ item: { body, ...m }, score }) => ({ ...m, realtor: score }));
-    return NextResponse.json({ mode: 'live', customer: { email: user.email, inbox: account.email, plan }, ...data, items, realtorError: scoreError });
+    return NextResponse.json({ mode: 'live', customer: { email: user.email, inbox: account.email, plan, settings }, ...data, items, realtorError: scoreError });
   } catch (e) {
     return NextResponse.json({ mode: 'live', customer: { email: user.email, inbox: account.email, plan }, items: [], accounts: [], error: String(e.message || e) }, { status: 500 });
   }

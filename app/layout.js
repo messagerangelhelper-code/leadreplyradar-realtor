@@ -1,8 +1,8 @@
 import './globals.css';
 
 export const metadata = {
-  title: 'LeadReplyRadar for Realtors',
-  description: 'Answer buyer and seller leads first, and spot scam emails before you click.',
+  title: 'LeadReplyRadar: answer real customers first',
+  description: 'Answer real customers first, in any language, and spot scam emails before you click.',
 };
 
 export const viewport = {

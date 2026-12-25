@@ -276,20 +276,92 @@ function CustomerBox({ customer, onChanged }) {
   );
 }
 
+// ---------- your professions and languages ----------
+function ProfessionPicker({ onboarding, onSaved }) {
+  const [info, setInfo] = useState(null);
+  const [profs, setProfs] = useState([]);
+  const [langs, setLangs] = useState(['en']);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  useEffect(() => {
+    (async () => {
+      try {
+        const res = await apiFetch('/api/settings', { cache: 'no-store' });
+        const j = await res.json().catch(() => ({}));
+        if (!res.ok || !j.ok) return setMsg(j.error || 'Could not load your settings.');
+        setInfo(j);
+        setProfs(j.settings.saved || !onboarding ? j.settings.professions : []);
+        setLangs(j.settings.languages);
+      } catch (e) {
+        setMsg('Could not reach the app. Try again.');
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const toggle = (list, set, v) => set(list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
+  const saveIt = async (e) => {
+    e.preventDefault();
+    if (!profs.length) return setMsg('Tick at least one profession.');
+    if (!langs.length) return setMsg('Tick at least one language.');
+    setBusy(true);
+    setMsg('');
+    try {
+      const res = await apiFetch('/api/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ professions: profs, languages: langs }) });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok || !j.ok) throw new Error(j.error || 'Could not save. Try again.');
+      setMsg(onboarding ? '' : 'Saved ✓');
+      onSaved && onSaved(j.settings);
+    } catch (err) {
+      setMsg(String(err.message || err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const box = { display: 'flex', gap: 8, alignItems: 'center', fontSize: 14, padding: '6px 0' };
+  return (
+    <form className="card" onSubmit={saveIt} style={{ marginBottom: 14, marginTop: onboarding ? 0 : 14 }}>
+      <h2 style={{ marginTop: 0 }}>{onboarding ? 'What kind of business are you?' : 'Your profession and languages'}</h2>
+      <p className="small muted">LeadReplyRadar learns what a real customer looks like for your trade, and spots leads in every language you tick.</p>
+      {!info ? <p className="muted small">Loading…</p> : (
+        <>
+          {info.groups.map((g) => (
+            <div key={g.name} style={{ marginBottom: 6 }}>
+              <div className="small muted" style={{ fontWeight: 700, marginTop: 6 }}>{g.name}</div>
+              {g.items.map((p) => (
+                <label key={p.key} style={box}>
+                  <input type="checkbox" checked={profs.includes(p.key)} onChange={() => toggle(profs, setProfs, p.key)} /> {p.label}
+                </label>
+              ))}
+            </div>
+          ))}
+          <div className="small muted" style={{ fontWeight: 700, marginTop: 10 }}>Languages your customers write in</div>
+          {Object.entries(info.languages).map(([k, name]) => (
+            <label key={k} style={box}>
+              <input type="checkbox" checked={langs.includes(k)} onChange={() => toggle(langs, setLangs, k)} /> {name}
+            </label>
+          ))}
+        </>
+      )}
+      <button className="btn btn-blue full" type="submit" disabled={busy || !info}>{busy ? 'Saving…' : onboarding ? 'Next' : 'Save'}</button>
+      {msg && <p className={msg.endsWith('✓') ? 'small' : 'error small'}>{msg}</p>}
+    </form>
+  );
+}
+
 // ---------- realtor: your title companies, lenders, lead sites and deal tools ----------
 const VENDOR_KINDS = [
+  ['portal', 'Lead site'],
+  ['transaction', 'Work tool or supplier'],
   ['title', 'Title company'],
   ['lender', 'Lender'],
-  ['portal', 'Lead site'],
-  ['transaction', 'Deal tool'],
 ];
 const KIND_NAME = Object.fromEntries(VENDOR_KINDS);
 
-function VendorManager({ onboarding, onDone, onChanged }) {
+function VendorManager({ onboarding, onDone, onChanged, realtor = true }) {
   const [rows, setRows] = useState(null);
   const [title, setTitle] = useState('');
   const [lender, setLender] = useState('');
-  const [kind, setKind] = useState('title');
+  const [kind, setKind] = useState('portal');
   const [domain, setDomain] = useState('');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
@@ -336,6 +408,19 @@ function VendorManager({ onboarding, onDone, onChanged }) {
         setBusy(false);
       }
     };
+    if (!realtor) {
+      return (
+        <form className="card" onSubmit={async (e) => { e.preventDefault(); setBusy(true); setMsg(''); try { if (title.trim()) await add('transaction', title); onChanged && onChanged(); onDone && onDone(); } catch (err) { setMsg(String(err.message || err)); } finally { setBusy(false); } }} style={{ marginBottom: 14 }}>
+          <h2 style={{ marginTop: 0 }}>One last step</h2>
+          <p className="small">Add a supplier or partner you email often, so their emails are marked <b>Vendor</b> and never mixed up with new customers. The lead sites for your trade are already set.</p>
+          <label className="small muted">Supplier or partner email or website</label>
+          <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="orders@yoursupplier.com" autoComplete="off" />
+          <button className="btn btn-blue full" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save and finish'}</button>
+          <button type="button" className="link small" onClick={onDone} style={{ marginTop: 8 }}>Skip for now</button>
+          {msg && <p className="error small">{msg}</p>}
+        </form>
+      );
+    }
     return (
       <form className="card" onSubmit={saveBoth} style={{ marginBottom: 14 }}>
         <h2 style={{ marginTop: 0 }}>One last step</h2>
@@ -376,7 +461,7 @@ function VendorManager({ onboarding, onDone, onChanged }) {
   };
   return (
     <div className="card" style={{ marginTop: 14 }}>
-      <h3 style={{ marginTop: 0 }}>Your title companies, lenders and lead sites</h3>
+      <h3 style={{ marginTop: 0 }}>Your lead sites, suppliers and partners</h3>
       <p className="muted small">Emails from these are labeled Vendor or Portal lead.</p>
       {rows === null ? (
         <p className="muted small">Loading…</p>
@@ -669,6 +754,7 @@ function RealtorLabel({ r }) {
     >
       {REALTOR_LABELS[r.category]}
       {showIntent ? ' · ' + r.intent : ''}
+      {r.language && r.language !== 'en' ? ' · ' + ({ es: '🇲🇽 ES', fr: '🇫🇷 FR', pt: '🇧🇷 PT', zh: '🇨🇳 中文', ko: '🇰🇷 한국어' }[r.language] || r.language) : ''}
     </span>
   );
 }
@@ -1246,7 +1332,7 @@ export default function Home() {
     return (
       <main className="wrap center">
         <form className="card login" onSubmit={login}>
-          <h1>LeadReplyRadar <span className="muted small">for Realtors</span></h1>
+          <h1>LeadReplyRadar</h1>
           <p className="muted">Owner sign in: enter your dashboard password.</p>
           <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Password" autoFocus />
           {loginError && <p className="error small">{loginError}</p>}
@@ -1273,7 +1359,7 @@ export default function Home() {
     return (
       <main className="wrap center">
         <form className="card login" onSubmit={custSubmit}>
-          <h1 style={{ margin: 0 }}>LeadReplyRadar <span className="muted small">for Realtors</span></h1>
+          <h1 style={{ margin: 0 }}>LeadReplyRadar</h1>
           <p className="muted" style={{ margin: 0 }}>{titles[loginMode]}</p>
           {loginMode !== 'reset' && (
             <input type="email" value={loginEmail} onChange={(e) => setLoginEmail(e.target.value)} placeholder="Email" autoComplete="email" required />
@@ -1323,7 +1409,7 @@ export default function Home() {
       <main className="wrap">
         <header className="topbar">
           <div>
-            <h1>LeadReplyRadar <span className="muted small">for Realtors</span></h1>
+            <h1>LeadReplyRadar</h1>
             <span className="muted small">{custGate.email || ''}</span>
           </div>
           <button className="link small" onClick={logout}>Sign out</button>
@@ -1354,7 +1440,7 @@ export default function Home() {
     <main className="wrap">
       <header className="topbar">
         <div>
-          <h1>LeadReplyRadar <span className="muted small">for Realtors</span></h1>
+          <h1>LeadReplyRadar</h1>
           <span className="muted small">
             {data ? (data.mode === 'demo' ? 'Sample data' : 'Live') : 'Loading'}
             {data && data.checkedAt ? ' · checked ' + new Date(data.checkedAt).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : ''}
@@ -1443,9 +1529,13 @@ export default function Home() {
 
       {tab === 'radar' && (
         <section>
-          {data && data.customer && !onboarded && (
+          {data && data.customer && !onboarded && !(data.customer.settings && data.customer.settings.saved) && (
+            <ProfessionPicker onboarding onSaved={() => fetchMail()} />
+          )}
+          {data && data.customer && !onboarded && data.customer.settings && data.customer.settings.saved && (
             <VendorManager
               onboarding
+              realtor={(data.customer.settings.professions || []).includes('realtor')}
               onChanged={fetchMail}
               onDone={() => {
                 setOnboarded(true);
@@ -1577,6 +1667,7 @@ export default function Home() {
           {data && data.customer ? (
             <>
               <CustomerBox customer={data.customer} onChanged={fetchMail} />
+              <ProfessionPicker onSaved={() => fetchMail()} />
               <VendorManager onChanged={fetchMail} />
             </>
           ) : (
