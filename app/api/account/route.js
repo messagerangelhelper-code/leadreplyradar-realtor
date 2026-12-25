@@ -16,7 +16,7 @@ export async function GET(request) {
   if (url.searchParams.get('fresh')) forgetPlan(user.email);
   let plan = { active: false };
   try {
-    plan = await planFor(user.email);
+    plan = await planFor(user.email, user.token);
   } catch (e) {
     plan = { active: false, error: "We couldn't check your plan just now." };
   }
@@ -46,7 +46,7 @@ export async function POST(request) {
   if (pass.length < 8 || pass.length > 200) return NextResponse.json({ ok: false, error: 'Enter the app password from your email provider.' }, { status: 400 });
   let plan;
   try {
-    plan = await planFor(user.email);
+    plan = await planFor(user.email, user.token);
   } catch (e) {
     return NextResponse.json({ ok: false, error: "We couldn't check your plan just now. Try again in a minute." }, { status: 503 });
   }

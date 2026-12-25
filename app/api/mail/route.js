@@ -17,7 +17,7 @@ async function customerMail(request) {
   if (!user) return NextResponse.json({ error: 'login', customer: true }, { status: 401 });
   let plan;
   try {
-    plan = await planFor(user.email);
+    plan = await planFor(user.email, user.token);
   } catch (e) {
     return NextResponse.json({ error: 'billing', message: "We couldn't check your plan just now. Try again in a minute." }, { status: 503 });
   }
